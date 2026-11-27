@@ -1,15 +1,21 @@
 # fed-hetero-dp
 
-Federated learning under label-skew heterogeneity and client-level differential privacy,
-in pure NumPy (MLP 784-128-10, Fashion-MNIST, 20 clients, all participating, 100 rounds, 3 seeds).
+A small federated learning study in pure NumPy: how label skew, local steps and client-level DP affect FedAvg/FedProx.
 
-* Non-IID split: per-class Dirichlet(α), α ∈ {0.1, 0.5, 100}.
-* Local work: E ∈ {1, 5, 20} minibatch SGD steps (batch 32, lr 0.05) per round; FedAvg and FedProx (μ ∈ {0.01, 0.1, 1}).
-* Drift metric: mean ‖Δ_k − Δ̄‖ over clients per round.
-* DP: clip each client update to norm C, add N(0, (σC/K)²) to the average; ε from the Rényi accountant for the Gaussian mechanism (no subsampling, δ = 1e-5).
+## Method
+- Fashion-MNIST, MLP (784-128-10), 20 clients, 100 rounds, 3 seeds.
+- Non-IID split with Dirichlet(α), α ∈ {0.1, 0.5, 100}; 1, 5 or 20 local SGD steps per round.
+- FedProx with μ ∈ {0.01, 0.1, 1}.
+- DP: clip each client update to norm C, add Gaussian noise to the average; ε from a Rényi accountant (δ = 1e-5).
 
-Run: `python sweep.py && python plot.py` (data in `data/*.npz`, from the Hugging Face Fashion-MNIST parquet). Tests: `pytest tests`.
-Results: `results/summary.png`, `results/tables.md`, raw `results/sweep.json`.
+## Results
+- Client drift grows with local steps and with skew, but costs little accuracy: at 20 steps, α=0.1 gets 83.5% vs 86.5% near-IID.
+- FedProx gave no real gain over FedAvg.
+- DP is expensive with only 20 clients: 83.5% → 78.4% at σ=0.5, 58% at σ=4 (ε≈15).
+- Tighter clipping beats looser at equal σ (78.4% vs 69.0%), since noise scales with C.
 
-Limitations: 20 clients make user-level DP weak (large ε at usable accuracy); all-client participation (no subsampling amplification);
-one fixed lr and rounds budget (more local steps = more total compute); a small MLP, not a CNN.
+![summary](results/summary.png)
+
+Full tables: `results/tables.md`. Run: `python sweep.py && python plot.py` (`pytest tests` for tests).
+
+Caveats: small MLP, one learning rate, no client subsampling.
